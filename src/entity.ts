@@ -8,6 +8,8 @@ export default abstract class Entity {
     protected nativeId: string;
     protected state: string;
     protected fhEntity: any;
+    private freeAtHomeEntityReady = false;
+    private pendingHassEntity?: HassEntity;
 
     /**
      * A factory method to create the appropriate Entity subclass based on the Home Assistant entity
@@ -141,6 +143,13 @@ export default abstract class Entity {
             console.log(`Free@Home entity created for ${this.id} as ${this.constructor.name}`);
             this.fhEntity.setAutoKeepAlive(true);
             this.fhEntity.isAutoConfirm = true;
+            this.freeAtHomeEntityReady = true;
+
+            const pendingHassEntity = this.pendingHassEntity;
+            this.pendingHassEntity = undefined;
+            if (pendingHassEntity && this.stateChanged(pendingHassEntity)) {
+                this.updateFreeAtHomeEntities(pendingHassEntity);
+            }
         }).catch((err) => {
             console.error(`Error creating Free@Home entity for ${this.id}:`, err);
         });
@@ -152,9 +161,15 @@ export default abstract class Entity {
      * @returns A promise that resolves when the update is complete.
      */
     update(hassEntity: HassEntity): void {
+        if (!this.freeAtHomeEntityReady) {
+            this.pendingHassEntity = hassEntity;
+        }
+
         if (this.stateChanged(hassEntity)) {
             console.log(`Entity ${this.id} state changed from ${this.state} to ${hassEntity.state}`);
-            this.updateFreeAtHomeEntities(hassEntity);
+            if (this.freeAtHomeEntityReady) {
+                this.updateFreeAtHomeEntities(hassEntity);
+            }
         }
     }
 
